@@ -13,6 +13,11 @@ use Illuminate\Validation\ValidationException;
 class LoginRequest extends FormRequest
 {
     /**
+     * The resolved rate limiting throttle key.
+     */
+    protected ?string $throttleKey = null;
+
+    /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
@@ -81,6 +86,18 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->input('email')).'|'.$this->ip());
+        if ($this->throttleKey !== null) {
+            return $this->throttleKey;
+        }
+
+        $email = $this->input('email');
+
+        $user = is_string($email) && $email !== ''
+            ? Auth::getProvider()->retrieveByCredentials(['email' => $email])
+            : null;
+
+        return $this->throttleKey = $user
+            ? 'user:'.$user->getAuthIdentifier().'|'.$this->ip()
+            : Str::transliterate(Str::lower($this->input('email')).'|'.$this->ip());
     }
 }
