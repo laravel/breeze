@@ -22,6 +22,11 @@ class LoginForm extends Form
     public bool $remember = false;
 
     /**
+     * The resolved rate limiting throttle key.
+     */
+    protected ?string $throttleKey = null;
+
+    /**
      * Attempt to authenticate the request's credentials.
      *
      * @throws ValidationException
@@ -67,6 +72,16 @@ class LoginForm extends Form
      */
     protected function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->email).'|'.request()->ip());
+        if ($this->throttleKey !== null) {
+            return $this->throttleKey;
+        }
+
+        $user = $this->email !== ''
+            ? Auth::getProvider()->retrieveByCredentials(['email' => $this->email])
+            : null;
+
+        return $this->throttleKey = $user
+            ? 'user:'.$user->getAuthIdentifier().'|'.request()->ip()
+            : Str::transliterate(Str::lower($this->email).'|'.request()->ip());
     }
 }
